@@ -229,7 +229,7 @@ A dict works too: <code>{'Movies': -1001234567890}</code></i>
         "pattern:replace|...",
         "Regex rewrites run on every filename before upload, in order. Each rule is <code>pattern:replace:count:flag</code> where count 0 means every match and flag is a name like <code>IGNORECASE</code>. Chain rules with <code>|</code>.",
         """<i>Send your Name Swap. You can add pattern instead of normal text according to the format.</i>
-<b>Full Documentation Guide</b> <a href="https://t.me/WZML_X/77">Click Here</a>
+<b>Full Documentation Guide</b> <a href="https://t.me/Sparta_Anime">Click Here</a>
 ┖ <b>Time Left :</b> <code>60 sec</code>
 """,
     ),
@@ -263,7 +263,7 @@ Here I will explain how to use mltb.* which is reference to files you want to wo
         "Legacy",
         "Replaced by Metadata in FF Media Settings.",
         """<i>Send your Meta data. You can set it according to the format title="Join @WZML_X".</i>
-<b>Full Documentation Guide</b> <a href="https://t.me/WZML_X/">Click Here</a>
+<b>Full Documentation Guide</b> <a href="https://t.me/MuGiWaRaNoLuFFY23/">Click Here</a>
 ┖ <b>Time Left :</b> <code>60 sec</code>
 """,
     ),
