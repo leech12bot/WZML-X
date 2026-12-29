@@ -61,8 +61,8 @@ class Config:
     VIKINGFILE_FOLDER = ""
     GDRIVE_ID = ""
     GD_DESP = "Uploaded with WZ Bot"
-    AUTHOR_NAME = "WZML-X"
-    AUTHOR_URL = "https://t.me/WZML_X"
+    AUTHOR_NAME = "Ichigo"
+    AUTHOR_URL = "https://t.me/MuGiWaRaNoLuFFY23"
     INSTADL_API = ""
     IMDB_TEMPLATE = ""
     IMAGES = []
