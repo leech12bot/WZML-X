@@ -1,5 +1,6 @@
 # REQUIRED CONFIG
-BOT_TOKEN = ""
+BOT_TOKEN = "djdjfifid
+"
 OWNER_ID = 
 TELEGRAM_API = 
 TELEGRAM_HASH = ""
