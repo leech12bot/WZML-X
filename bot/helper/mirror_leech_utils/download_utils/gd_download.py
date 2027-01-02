@@ -12,6 +12,7 @@ from ...mirror_leech_utils.gdrive_utils.download import GoogleDriveDownload
 from ...mirror_leech_utils.status_utils.gdrive_status import GoogleDriveStatus
 from ...mirror_leech_utils.status_utils.queue_status import QueueStatus
 from ...telegram_helper.message_utils import send_status_message
+from ...selector import SelectionError, select_gdrive
 
 
 async def add_gd_download(listener, path):
@@ -24,6 +25,14 @@ async def add_gd_download(listener, path):
         return
 
     listener.name = listener.name or name
+    drive = GoogleDriveDownload(listener, path)
+    if mime_type == drive.G_DRIVE_DIR_MIME_TYPE:
+        try:
+            await select_gdrive(listener, drive,
+                                drive.get_id_from_url(listener.link, listener.user_id))
+        except SelectionError as exc:
+            await listener.on_download_error(str(exc))
+            return
     gid = token_hex(5)
 
     msg, button = await stop_duplicate_check(listener)
@@ -47,7 +56,6 @@ async def add_gd_download(listener, path):
         if listener.is_cancelled:
             return
 
-    drive = GoogleDriveDownload(listener, path)
     async with task_dict_lock:
         task_dict[listener.mid] = GoogleDriveStatus(listener, drive, gid, "dl")
 

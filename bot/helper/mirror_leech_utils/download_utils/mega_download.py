@@ -15,6 +15,7 @@ from ...ext_utils.task_manager import (
     stop_duplicate_check,
 )
 from ...ext_utils.files_utils import clean_download
+from ...selector import SelectionError, select_mega
 from ...ext_utils.links_utils import get_mega_subfolder_handle, is_mega_folder_link
 from ...listeners.mega_listener import (
     AsyncMega,
@@ -249,6 +250,17 @@ async def add_mega_download(listener, path):
                 await listener.on_download_error("Failed to resolve MEGA link")
                 return
 
+        selected_files = None
+        if is_folder:
+            try:
+                selected_files = await select_mega(listener, folder_api, node)
+            except SelectionError as exc:
+                await listener.on_download_error(str(exc))
+                return
+            if not selected_files:
+                await listener.on_download_error("Select at least one MEGA file.")
+                return
+
         listener.name = (
             listener.name or dl_listener._name or f"MEGA_Download_{token_hex(5)}"
         )
@@ -298,6 +310,47 @@ async def add_mega_download(listener, path):
         if is_mega_folder_link(listener.link):
             download_path = os.path.join(path, listener.name)
             await makedirs(download_path, exist_ok=True)
+
+        if selected_files:
+            # The SDK's folder transfer cannot exclude individual children.
+            # Download the selected nodes as independent transfers and publish
+            # one task completion after all of them finish.
+            dl_listener._is_folder = False
+            async_api._download_is_folder = False
+            dl_listener._caller_manages_completion = True
+            for entry in selected_files:
+                relative = entry["path"]
+                transfer_dir = os.path.join(download_path, os.path.dirname(relative))
+                transfer_name = os.path.basename(relative)
+                await makedirs(transfer_dir, exist_ok=True)
+                dl_listener._target_handle = entry["node"].getHandle()
+                dl_listener._name = transfer_name
+                for attempt in range(5):
+                    cancel_token = _make_cancel_token()
+                    dl_listener._cancel_token = cancel_token
+                    dl_listener.error = None
+                    dl_listener.retryable_error = None
+                    dl_listener._bytes_transferred = 0
+                    dl_listener._total_downloaded_bytes = 0
+                    await async_api.startDownload(
+                        entry["node"], transfer_dir, transfer_name, None, False,
+                        cancel_token, 3, 2, False,
+                    )
+                    await async_api.wait_for_transfer()
+                    if listener.is_cancelled or dl_listener.is_cancelled:
+                        return
+                    if not dl_listener.retryable_error:
+                        break
+                    if attempt >= 4:
+                        await listener.on_download_error(
+                            _mega_error_format(dl_listener.retryable_error)
+                        )
+                        return
+                    await asleep(2 ** attempt)
+                else:
+                    return
+            await listener.on_download_complete()
+            return
 
         for attempt in range(5):
             cancel_token = _make_cancel_token()

@@ -14,6 +14,7 @@ from ...listeners.direct_listener import DirectListener
 from ...mirror_leech_utils.status_utils.direct_status import DirectStatus
 from ...mirror_leech_utils.status_utils.queue_status import QueueStatus
 from ...telegram_helper.message_utils import send_status_message
+from ...selector import select_gofile
 
 
 async def add_direct_download(listener, path):
@@ -21,6 +22,12 @@ async def add_direct_download(listener, path):
     if not (contents := details.get("contents")):
         await listener.on_download_error("There is nothing to download!")
         return
+    if len(contents) > 1 and details.get("service") == "gofile":
+        try:
+            contents = await select_gofile(listener, details)
+        except Exception as exc:
+            await listener.on_download_error(str(exc))
+            return
     listener.size = details["total_size"]
 
     if not listener.name:

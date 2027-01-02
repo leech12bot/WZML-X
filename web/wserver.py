@@ -210,6 +210,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+from .selector_api import register_selector
+
+register_selector(app, Config.WEB_ACCESS_PASSWORD)
+
 
 templates = Jinja2Templates(directory="web/templates/")
 

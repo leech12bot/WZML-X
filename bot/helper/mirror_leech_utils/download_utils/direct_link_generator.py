@@ -1767,7 +1767,7 @@ def gofile(url):
             else:
                 folderPath = __add_content_item(content, folderPath, details)
 
-    details = {"contents": [], "title": "", "total_size": 0}
+    details = {"contents": [], "title": "", "total_size": 0, "service": "gofile"}
     with Session() as session:
         try:
             token = __get_token(session)

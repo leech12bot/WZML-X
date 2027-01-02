@@ -11,6 +11,7 @@ from .. import (
 from ..core.config_manager import Config
 from ..core.tg_client import TgClient
 from ..core.torrent_manager import TorrentManager
+from ..helper.selector import torrent_prompt
 from ..helper.ext_utils.bot_utils import (
     bt_selection_buttons,
     new_task,
@@ -103,6 +104,9 @@ async def select(_, message):
     except Exception:
         await send_message(message, "This is not a bittorrent or sabnzbd task!")
         return
+
+    if not task.listener.is_nzb:
+        return await torrent_prompt(task, id_)
 
     SBUTTONS = bt_selection_buttons(id_, message)
     msg = "<b>Download Paused!</b>\n\n<i>Select your files &amp; press <b>Done Selecting</b> to start.</i>"

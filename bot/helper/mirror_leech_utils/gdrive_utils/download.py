@@ -27,6 +27,24 @@ class GoogleDriveDownload(GoogleDriveHelper):
         super().__init__()
         self.is_downloading = True
 
+    def list_folder_files(self, folder_id, prefix=""):
+        if not getattr(self, "service", None):
+            self.service = self.authorize()
+        result = []
+        for entry in self.get_files_by_folder_id(folder_id):
+            name = entry.get("name", "")
+            path = f"{prefix}{name}"
+            shortcut = entry.get("shortcutDetails")
+            entry_id = shortcut["targetId"] if shortcut else entry["id"]
+            mime_type = shortcut["targetMimeType"] if shortcut else entry.get("mimeType")
+            if mime_type == self.G_DRIVE_DIR_MIME_TYPE:
+                result.extend(self.list_folder_files(entry_id, f"{path}/"))
+            else:
+                result.append({"id": entry_id, "path": path,
+                               "size": int(entry.get("size") or 0),
+                               "mimeType": mime_type})
+        return result
+
     def download(self):
         file_id = self.get_id_from_url(self.listener.link, self.listener.user_id)
         self._updater = SetInterval(self.update_interval, self.progress)
@@ -88,7 +106,8 @@ class GoogleDriveDownload(GoogleDriveHelper):
                 f"{path}{filename}"
             ) and not filename.strip().lower().endswith(
                 tuple(self.listener.excluded_extensions)
-            ):
+            ) and (not getattr(self.listener, "gdrive_selected", None)
+                   or file_id in self.listener.gdrive_selected):
                 self.sa_count = 1
                 self._download_file(file_id, path, filename, mime_type)
             if self.listener.is_cancelled:
