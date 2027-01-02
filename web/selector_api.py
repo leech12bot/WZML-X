@@ -1,44 +1,14 @@
-"""Short-lived Telegram-authenticated selector API for the WZML-X WebApp."""
-import base64
-import json
+"""Short-lived browser-authenticated selector API for WZML-X."""
 from hmac import compare_digest
 from pathlib import Path
 from secrets import token_urlsafe
 from time import time
-from urllib.parse import parse_qsl
-
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-TELEGRAM = Ed25519PublicKey.from_public_bytes(bytes.fromhex(
-    "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d"
-))
 TTL = 600
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
            "X-Content-Type-Options": "nosniff"}
-
-
-def _authenticate(raw, session):
-    try:
-        pairs = parse_qsl(raw, strict_parsing=True, max_num_fields=32)
-        fields = dict(pairs)
-        if len(fields) != len(pairs):
-            raise ValueError
-        signature = base64.b64decode(fields.pop("signature") + "==", altchars=b"-_")
-        fields.pop("hash", None)
-        signed = f"{session['bot']}:WebAppData\n" + "\n".join(
-            f"{key}={fields[key]}" for key in sorted(fields))
-        TELEGRAM.verify(signature, signed.encode())
-        issued = int(fields["auth_date"])
-        if not session["created"] - 30 <= issued <= time() + 30:
-            raise ValueError
-        if json.loads(fields["user"])["id"] != session["owner"]:
-            raise ValueError
-        return signature
-    except (InvalidSignature, KeyError, ValueError, TypeError, AttributeError, OverflowError):
-        raise HTTPException(status_code=403) from None
 
 
 def _valid(data):
@@ -91,8 +61,9 @@ def register_selector(app, key):
             sessions[sid] = {k: data[k] for k in ("owner", "bot", "kind")}
             sessions[sid]["items"] = [{k: entry[k] for k in ("name", "size", "checked")}
                                        for entry in data["items"]]
-            sessions[sid].update(created=time(), secret=secret, result=None)
-            return JSONResponse({"id": sid, "secret": secret, "ttl": TTL}, headers=HEADERS)
+            launch = token_urlsafe(32)
+            sessions[sid].update(created=time(), secret=secret, launch=launch, result=None)
+            return JSONResponse({"id": sid, "secret": secret, "launch": launch, "ttl": TTL}, headers=HEADERS)
 
         sid = data.get("id")
         job = sessions.get(sid) if isinstance(sid, str) else None
@@ -104,19 +75,20 @@ def register_selector(app, key):
             if action == "close":
                 del sessions[sid]
             return JSONResponse({"result": job["result"]}, headers=HEADERS)
-        signature = _authenticate(data.get("auth", ""), job)
+        if not compare_digest(str(data.get("launch", "")).encode(), job["launch"].encode()):
+            raise HTTPException(status_code=403)
         if job["result"] is not None:
             raise HTTPException(status_code=409)
         tab = data.get("tab")
         if not isinstance(tab, str) or not 32 <= len(tab) <= 64:
             raise HTTPException(status_code=400)
         if action == "open":
-            if "signature" in job and (job["signature"] != signature or job["tab"] != tab):
+            if "tab" in job and job["tab"] != tab:
                 raise HTTPException(status_code=409)
-            job["signature"], job["tab"] = signature, tab
+            job["tab"] = tab
             return JSONResponse({"items": job["items"], "kind": job["kind"],
                                  "remaining": int(job["created"] + TTL - time())}, headers=HEADERS)
-        if job.get("signature") != signature or job.get("tab") != tab:
+        if job.get("tab") != tab:
             raise HTTPException(status_code=403)
         ids = data.get("ids")
         if action == "cancel":

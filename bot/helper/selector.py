@@ -1,4 +1,4 @@
-"""Private WebApp file selection backed by the bot's own API."""
+"""Private browser file selection backed by the bot's own API."""
 import asyncio
 from contextlib import suppress
 from pathlib import Path
@@ -19,7 +19,7 @@ async def choose(uid, kind, items, *, cancelled=lambda: False):
     from bot.core.config_manager import Config
     from bot.core.tg_client import TgClient
     from pyrogram.enums import ParseMode
-    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
     base = (Config.BASE_URL or "").rstrip("/")
     key = Config.WEB_ACCESS_PASSWORD or ""
@@ -46,8 +46,9 @@ async def choose(uid, kind, items, *, cancelled=lambda: False):
                                              "kind": kind, "items": items})
             session = {"id": created["id"], "secret": created["secret"]}
             end = monotonic() + min(created["ttl"], 600)
+            url = f"{base}/select?id={created['id']}&token={created['launch']}"
             markup = InlineKeyboardMarkup([[InlineKeyboardButton(
-                "Choose files", web_app=WebAppInfo(url=f"{base}/select#{session['id']}"))]])
+                "Open file selector", url=url)]])
             try:
                 prompt = await bot.send_message(
                     uid, f"{kind} · {len(items)} files\nOpen this private selector within 10 minutes.\n"
