@@ -179,7 +179,7 @@ def bt_selection_buttons(id_, message=None):
         and message.chat.type == ChatType.PRIVATE
         and str(Config.BASE_URL).startswith("https://")
     )
-    add_open = buttons.web_app_button if private else buttons.url_button
+    add_open = buttons.url_button
     if Config.WEB_PINCODE:
         add_open(
             "Select Files",

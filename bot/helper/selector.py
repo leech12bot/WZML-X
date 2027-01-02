@@ -219,6 +219,16 @@ async def torrent_prompt(task, gid):
         await apply_torrent(listener, gid, TorrentManager)
         if listener.is_cancelled:
             return False
+        from bot.helper.ext_utils.task_manager import limit_checker
+        if listener.is_qbit:
+            files = await TorrentManager.qbittorrent.torrents.files(gid)
+            listener.size = sum(f.size for f in files if f.priority)
+        else:
+            files = await TorrentManager.aria2.getFiles(gid)
+            listener.size = sum(int(f['length']) for f in files if f['selected'] == 'true')
+        if error := await limit_checker(listener):
+            raise SelectionError(error)
+        listener.files_selected = True
         if not task.queued:
             if listener.is_qbit:
                 await TorrentManager.qbittorrent.torrents.start([gid])
